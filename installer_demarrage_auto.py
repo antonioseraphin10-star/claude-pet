@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-Installe (ou retire) le démarrage automatique de Claude Pet avec Windows,
+Installe (ou retire) le guetteur invisible de l'app de bureau Claude,
 en créant un raccourci dans le dossier Démarrage de l'utilisateur courant.
+
+Ce raccourci NE lance PAS la mascotte : il lance `pet_watcher.py`, un
+script invisible (aucune fenêtre) qui se contente de vérifier toutes les
+3 secondes si l'app de bureau Claude tourne. Clawdy n'apparaît que lorsque
+Claude est réellement ouvert.
 
     python installer_demarrage_auto.py            # installer
     python installer_demarrage_auto.py --remove    # désinstaller
@@ -15,8 +20,8 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "claude_pet.py")
-SHORTCUT_NAME = "Claude Pet.lnk"
+SCRIPT = os.path.join(HERE, "pet_watcher.py")
+SHORTCUT_NAME = "Claude Pet Watcher.lnk"
 
 
 def startup_dir():
@@ -44,7 +49,7 @@ def main():
     if remove:
         if os.path.exists(link_path):
             os.remove(link_path)
-            print("Raccourci de démarrage automatique retiré :", link_path)
+            print("Guetteur retiré du démarrage Windows :", link_path)
         else:
             print("Aucun raccourci à retirer.")
         return
@@ -56,7 +61,7 @@ def main():
         "$sc.Arguments = '\"{script}\"';"
         "$sc.WorkingDirectory = [Environment]::ExpandEnvironmentVariables('{here}');"
         "$sc.WindowStyle = 7;"
-        "$sc.Description = 'Mascotte Claude Pet - Clawdy';"
+        "$sc.Description = 'Guetteur Claude Pet - reveille Clawdy quand l app Claude s ouvre';"
         "$sc.Save()"
     ).format(link=link_path, pyw=pythonw_path(), script=SCRIPT, here=HERE)
 
@@ -68,11 +73,13 @@ def main():
         print("Échec de la création du raccourci :", result.stderr.strip())
         print("Alternative manuelle : Win+R -> shell:startup -> crée un "
              "raccourci vers pythonw.exe avec pour argument le chemin de "
-             "claude_pet.py.")
+             "pet_watcher.py.")
         raise SystemExit(1)
 
-    print("Démarrage automatique installé :", link_path)
-    print("Clawdy se lancera à chaque ouverture de session Windows.")
+    print("Guetteur installé :", link_path)
+    print("Clawdy se réveillera automatiquement à l'ouverture de l'app "
+         "de bureau Claude (aucune mascotte visible tant que Claude n'est "
+         "pas ouvert).")
 
 
 if __name__ == "__main__":

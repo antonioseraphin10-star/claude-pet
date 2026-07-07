@@ -11,6 +11,9 @@ Appelé par les hooks de settings.json :
     python pet_hook.py done       (Stop : réponse terminée)
     python pet_hook.py sleeping   (SessionEnd)
 
+`ensure_pet_running` et `write_state` sont aussi importés par
+`pet_watcher.py` (guetteur de l'app de bureau).
+
 Ne doit JAMAIS bloquer ni faire échouer un hook : tout est avalé, exit 0.
 """
 
@@ -22,6 +25,7 @@ import sys
 import time
 
 LOCK_PORT = 47653   # doit correspondre à claude_pet.py
+SESS_DIR = os.path.join(os.path.expanduser("~"), ".claude", "pet", "sessions")
 
 
 def ensure_pet_running():
@@ -45,6 +49,30 @@ def ensure_pet_running():
         subprocess.Popen([pyw, script], creationflags=flags, close_fds=True)
     except Exception:
         pass
+
+
+def write_state(sid, state):
+    """Écrit l'état d'une session donnée de façon atomique (avec retries)."""
+    os.makedirs(SESS_DIR, exist_ok=True)
+    path = os.path.join(SESS_DIR, sid + ".json")
+    payload = json.dumps({"state": state, "ts": time.time()})
+    tmp = "%s.%d.%d.tmp" % (path, os.getpid(), time.perf_counter_ns())
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(payload)
+    # os.replace peut lever PermissionError sous Windows si la mascotte
+    # lit le fichier au même instant -> quelques tentatives.
+    for _ in range(5):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(0.02)
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
+    with open(path, "w", encoding="utf-8") as f:  # dernier recours
+        f.write(payload)
 
 
 def session_id():
@@ -71,27 +99,7 @@ def main():
     if state == "hello":
         # début de session Claude Code -> réveille la mascotte si besoin
         ensure_pet_running()
-    d = os.path.join(os.path.expanduser("~"), ".claude", "pet", "sessions")
-    os.makedirs(d, exist_ok=True)
-    path = os.path.join(d, session_id() + ".json")
-    payload = json.dumps({"state": state, "ts": time.time()})
-    tmp = "%s.%d.tmp" % (path, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(payload)
-    # os.replace peut lever PermissionError sous Windows si la mascotte
-    # lit le fichier au même instant -> quelques tentatives.
-    for _ in range(5):
-        try:
-            os.replace(tmp, path)
-            return
-        except PermissionError:
-            time.sleep(0.02)
-    try:
-        os.remove(tmp)
-    except OSError:
-        pass
-    with open(path, "w", encoding="utf-8") as f:  # dernier recours
-        f.write(payload)
+    write_state(session_id(), state)
 
 
 if __name__ == "__main__":

@@ -26,10 +26,15 @@ Pour un humain, en 3 double-clics :
    au tout premier lancement 🥚).
 2. **`Installer les hooks.bat`** → la branche sur Claude Code (réagit aux
    permissions, aux réponses terminées, etc.).
-3. **`Installer le demarrage auto.bat`** → Clawdy revit à chaque démarrage
-   de Windows, sans plus jamais rien relancer à la main.
+3. **`Installer le guetteur au demarrage.bat`** → Clawdy se réveille toute
+   seule dès que tu ouvres l'app de bureau Claude, sans jamais relancer
+   quoi que ce soit à la main.
 
 C'est tout. Optionnel : l'extension Chrome pour claude.ai (voir plus bas).
+
+**Important : Clawdy ne se lance jamais au démarrage de Windows.** Rien
+n'apparaît sur le bureau tant que tu n'as pas ouvert Claude Code ou l'app
+Claude — voir la section [Démarrage automatique](#démarrage-automatique).
 
 ---
 
@@ -71,7 +76,8 @@ Trois sources indépendantes alimentent Clawdy :
 | Source | Détection | Mise en place |
 |---|---|---|
 | Claude Code + sessions de l'app | Hooks (`settings.json`) | `Installer les hooks.bat` |
-| **Chat de l'app de bureau** | Capteur intégré : activité disque de l'app (IndexedDB claude.ai) — expérimental | Rien à faire, actif d'office dès que `claude_pet.py` tourne |
+| **Ouverture/fermeture de l'app de bureau** | Guetteur invisible (`pet_watcher.py`) qui détecte le processus `claude.exe` | `Installer le guetteur au demarrage.bat` |
+| **Chat de l'app de bureau** (pendant la rédaction) | Capteur intégré : activité disque de l'app (IndexedDB claude.ai) — expérimental | Rien à faire, actif d'office dès que `claude_pet.py` tourne |
 | **claude.ai dans Chrome** | Extension maison (dossier `extension-chrome/`) | Voir ci-dessous |
 
 ### Installer l'extension Chrome
@@ -90,18 +96,21 @@ seulement si Claude est « en train d'écrire » et envoie `working`/`done`
 
 ## Démarrage automatique
 
-Deux mécanismes rendent Clawdy « increvable » sans jamais avoir à la
-relancer à la main :
+**Clawdy ne se lance jamais au démarrage de Windows.** Elle apparaît
+uniquement quand Claude démarre, via deux mécanismes indépendants :
 
-1. **Au démarrage de Windows** : `Installer le demarrage auto.bat` place un
-   raccourci `Claude Pet.lnk` dans le dossier Démarrage
-   (`shell:startup`). Clawdy apparaît endormie à l'ouverture de session et
-   se réveille dès qu'une activité Claude est détectée.
-2. **À l'ouverture d'une session Claude Code** : le hook `SessionStart` la
-   relance automatiquement si elle avait été fermée (`ensure_pet_running`
-   dans `pet_hook.py`).
+1. **À l'ouverture d'une session Claude Code** : le hook `SessionStart`
+   relance la mascotte si elle avait été fermée (`ensure_pet_running` dans
+   `pet_hook.py`). Aucun processus en arrière-plan requis.
+2. **À l'ouverture de l'app de bureau Claude** : `pet_watcher.py` est un
+   petit guetteur **invisible** (aucune fenêtre, une vérification
+   `tasklist` toutes les 3 s) qui détecte le processus `claude.exe`. Dès
+   qu'il apparaît, le guetteur réveille Clawdy ; quand l'app se ferme, il
+   la rendort. C'est ce guetteur — pas la mascotte — qui est installé dans
+   `shell:startup` par `Installer le guetteur au demarrage.bat` : il ne
+   consomme quasi rien et n'affiche rien tant que Claude n'est pas ouvert.
 
-Pour désactiver le démarrage auto Windows :
+Pour retirer le guetteur du démarrage Windows :
 `python installer_demarrage_auto.py --remove`.
 
 ## Exporter des aperçus PNG
@@ -117,7 +126,8 @@ Crée le dossier `preview/` avec une image par état + la planche complète
 
 1. Ferme la mascotte (clic droit → Quitter).
 2. `python installer_hooks.py --remove` (retire les hooks Claude Code).
-3. `python installer_demarrage_auto.py --remove` (retire le démarrage auto).
+3. `python installer_demarrage_auto.py --remove` (retire le guetteur du
+   démarrage Windows).
 4. Supprime ce dossier et `~/.claude/pet/`.
 
 ## Personnaliser
@@ -150,9 +160,13 @@ Python 3.9+ avec tkinter — présent par défaut) :
      de la configuration d'exécution — c'est un comportement de sécurité
      normal), explique-le à l'utilisateur et demande-lui de lancer lui-même
      `Installer les hooks.bat`. Ne cherche pas à contourner ce blocage.
-4. **Installe le démarrage automatique** avec
-   `python installer_demarrage_auto.py` (crée un raccourci dans
-   `shell:startup`, aucune permission spéciale requise).
+4. **Installe le guetteur de l'app de bureau** avec
+   `python installer_demarrage_auto.py` (crée un raccourci vers
+   `pet_watcher.py` — pas la mascotte — dans `shell:startup`, aucune
+   permission spéciale requise). Précise bien à l'utilisateur que ce
+   guetteur est invisible et ne lance Clawdy que lorsque l'app Claude
+   s'ouvre réellement — ne jamais faire démarrer la mascotte elle-même
+   avec Windows.
 5. **Optionnel** : propose à l'utilisateur d'installer l'extension Chrome
    (`extension-chrome/`) s'il utilise claude.ai dans le navigateur — cette
    étape reste manuelle (mode développeur Chrome).
