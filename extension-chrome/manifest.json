@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Claude Pet — capteur claude.ai",
+  "version": "1.0",
+  "description": "Prévient la mascotte Claude Pet quand Claude rédige une réponse sur claude.ai.",
+  "content_scripts": [
+    {
+      "matches": ["https://claude.ai/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": ["http://127.0.0.1:47654/*"]
+}
